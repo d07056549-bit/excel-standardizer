@@ -1,36 +1,44 @@
 import pandas as pd
 import os
 
-# Set up your folders
-input_folder = 'raw_data'
-output_folder = 'standardized_data'
+input_root = 'raw_data'
+output_root = 'standardized_data'
 
-# Create folders if they don't exist
-for folder in [input_folder, output_folder]:
-    if not os.path.exists(folder):
-        os.makedirs(folder)
+# Ensure the output base folder exists
+if not os.path.exists(output_root):
+    os.makedirs(output_root)
 
 def clean_and_format(file_path):
-    # Read the file
+    # Standard reading logic
     df = pd.read_excel(file_path)
-    
-    # Standardize column headers: remove spaces and capitalize
+    # Clean headers: Strip whitespace and Title Case (e.g., "date " -> "Date")
     df.columns = [str(col).strip().replace(' ', '_').title() for col in df.columns]
-    
-    # You can add specific column logic here for your 1,200+ column master file
-    # Example: df = df.rename(columns={'Old_Name': 'New_Name'})
-    
     return df
 
-# Loop through your raw files
-for filename in os.listdir(input_folder):
-    if filename.endswith('.xlsx'):
-        print(f"Standardizing: {filename}")
-        full_path = os.path.join(input_folder, filename)
-        
-        clean_df = clean_and_format(full_path)
-        
-        # Save to the new folder
-        clean_df.to_excel(os.path.join(output_folder, f"ready_{filename}"), index=False)
+# os.walk "digs" through all subfolders
+for root, dirs, files in os.walk(input_root):
+    for filename in files:
+        if filename.endswith('.xlsx') and not filename.startswith('~$'):
+            # 1. Construct the full path to the source file
+            file_path = os.path.join(root, filename)
+            
+            # 2. Determine the relative path to keep subfolder structure
+            rel_path = os.path.relpath(root, input_root)
+            output_dir = os.path.join(output_root, rel_path)
+            
+            # 3. Create the corresponding subfolder in 'standardized_data'
+            if not os.path.exists(output_dir):
+                os.makedirs(output_dir)
+            
+            print(f"Processing: {os.path.join(rel_path, filename)}")
+            
+            try:
+                clean_df = clean_and_format(file_path)
+                
+                # 4. Save to the matching subfolder
+                save_path = os.path.join(output_dir, f"ready_{filename}")
+                clean_df.to_excel(save_path, index=False)
+            except Exception as e:
+                print(f"Error processing {filename}: {e}")
 
-print("All files standardized and ready for the master dataset!")
+print("\nSuccess! All subfolders have been mirrored in 'standardized_data'.")
